@@ -535,6 +535,14 @@ Delete that file to resume:
 rm ~/lumen-platform/.no-auto-update
 ```
 
+If the log says a **build failed**, the previous version is still running and that commit won't be tried again until
+a newer one is merged. To retry the same commit (for example after freeing disk space), delete the marker; the next
+run within 5 minutes tries again:
+
+```bash
+rm ~/lumen-platform/.auto-update-failed
+```
+
 If the log says it **can't fast-forward**, files tracked by git were edited on the server. See what changed with
 `cd ~/lumen-platform && git status`, then undo it with `git checkout -- .` (your `deploy/.env.production` is not
 tracked and is kept).
