@@ -11,3 +11,8 @@ coverage
 
 # Redis snapshots from a locally run redis-server
 *.rdb
+
+# Automatic updates (deploy/auto-update.sh)
+.no-auto-update
+.auto-update-failed
+.deployed-commit

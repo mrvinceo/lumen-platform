@@ -466,7 +466,90 @@ Uploaded files aren't in the dump. Either re-upload them, or copy your local `ST
 
 ## 11. Updating Lumen
 
-When a new version is merged on GitHub:
+### Automatic updates (recommended)
+
+The server can check GitHub every 5 minutes and redeploy by itself whenever `main` changes. Once this is set up,
+merging a pull request is all it takes. Each update:
+
+1. takes a backup (`deploy/backup.sh`)
+2. pulls the new code
+3. builds the images one at a time
+4. restarts Lumen; database migrations run automatically
+5. checks the API is healthy
+
+If a build fails, **the running version stays up**. That commit isn't retried until a newer one arrives.
+
+Set up the backups folder first ([step 12](#12-backups)), because updates won't run without a successful backup.
+Then, as `lumen`, run the script once by hand. It prints nothing when there's nothing new:
+
+```bash
+~/lumen-platform/deploy/auto-update.sh
+```
+
+Open your crontab:
+
+```bash
+crontab -e
+```
+
+Add this line at the bottom, then save and exit (**Ctrl+O**, **Enter**, **Ctrl+X**):
+
+```
+*/5 * * * * /home/lumen/lumen-platform/deploy/auto-update.sh >> /home/lumen/auto-update.log 2>&1
+```
+
+Keep the log from growing forever. Create a log rotation rule:
+
+```bash
+sudo nano /etc/logrotate.d/lumen-auto-update
+```
+
+Paste this, then save and exit:
+
+```
+/home/lumen/auto-update.log {
+  weekly
+  rotate 4
+  compress
+  missingok
+  notifempty
+  su lumen lumen
+}
+```
+
+**Checking it.** Each update adds lines like `deployed 1a2b3c4: Fix signing in again…`:
+
+```bash
+tail -n 50 ~/auto-update.log
+```
+
+**Pausing it**, for example while you investigate a problem:
+
+```bash
+touch ~/lumen-platform/.no-auto-update
+```
+
+Delete that file to resume:
+
+```bash
+rm ~/lumen-platform/.no-auto-update
+```
+
+If the log says a **build failed**, the previous version is still running and that commit won't be tried again until
+a newer one is merged. To retry the same commit (for example after freeing disk space), delete the marker; the next
+run within 5 minutes tries again:
+
+```bash
+rm ~/lumen-platform/.auto-update-failed
+```
+
+If the log says it **can't fast-forward**, files tracked by git were edited on the server. See what changed with
+`cd ~/lumen-platform && git status`, then undo it with `git checkout -- .` (your `deploy/.env.production` is not
+tracked and is kept).
+
+### Updating by hand
+
+To update straight away, or if you don't use automatic updates:
 
 ```bash
 cd ~/lumen-platform && git pull
@@ -536,11 +619,16 @@ lumen up -d
 To restore uploaded files (again, use the matching file name):
 
 ```bash
-lumen run --rm --no-deps -T --entrypoint tar api -xzf - -C /data/uploads < /var/backups/lumen/uploads-2026-11-19-0315.tar.gz
+docker run --rm -i -v lumen_uploads:/data alpine:3.20 tar -xzf - -C /data < /var/backups/lumen/uploads-2026-11-19-0315.tar.gz
 ```
 
 ## 13. Troubleshooting
 
+- **`fatal: detected dubious ownership in repository`** on `git pull`: you're logged in as `root` (for example
+  through DigitalOcean's web **Console**). Don't add the `safe.directory` exception it suggests; switch to the `lumen`
+  user with `su - lumen` and run the command again. Always run Lumen's commands, and its crontab, as `lumen`. If
+  `find ~/lumen-platform -not -user lumen | head` lists any files, fix them with
+  `sudo chown -R lumen:lumen /home/lumen/lumen-platform`.
 - **The site doesn't load, or there's a certificate error.**
   - Check `nslookup lumen.ryzomi.com` shows the Droplet's IP.
   - Check the DigitalOcean firewall allows 80 and 443.
