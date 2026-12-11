@@ -624,6 +624,11 @@ docker run --rm -i -v lumen_uploads:/data alpine:3.20 tar -xzf - -C /data < /var
 
 ## 13. Troubleshooting
 
+- **`fatal: detected dubious ownership in repository`** on `git pull`: you're logged in as `root` (for example
+  through DigitalOcean's web **Console**). Don't add the `safe.directory` exception it suggests; switch to the `lumen`
+  user with `su - lumen` and run the command again. Always run Lumen's commands, and its crontab, as `lumen`. If
+  `find ~/lumen-platform -not -user lumen | head` lists any files, fix them with
+  `sudo chown -R lumen:lumen /home/lumen/lumen-platform`.
 - **The site doesn't load, or there's a certificate error.**
   - Check `nslookup lumen.ryzomi.com` shows the Droplet's IP.
   - Check the DigitalOcean firewall allows 80 and 443.
