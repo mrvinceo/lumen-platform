@@ -611,7 +611,7 @@ lumen up -d
 To restore uploaded files (again, use the matching file name):
 
 ```bash
-lumen run --rm --no-deps -T --entrypoint tar api -xzf - -C /data/uploads < /var/backups/lumen/uploads-2026-11-19-0315.tar.gz
+docker run --rm -i -v lumen_uploads:/data alpine:3.20 tar -xzf - -C /data < /var/backups/lumen/uploads-2026-11-19-0315.tar.gz
 ```
 
 ## 13. Troubleshooting
